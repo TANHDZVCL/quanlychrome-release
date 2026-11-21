@@ -1,1 +1,1 @@
-{"version": "3.9", "sha256": "2728902f5bf23905e010f5f27f903d65f6f9b36f2f4847fd78826be871e771cf", "notes": "Nút G: mở trang đăng nhập Google ở chế độ sạch (tắt tiện ích, tùy chọn không qua proxy)", "file": "ChromeManager.exe"}
+{"version": "4.0", "sha256": "e53d07bedf75a29bb8b9e4464f62995f0a8f230c84cd3ef15ececba8c4bcecdc", "notes": "Proxy VPN: đánh dấu proxy trùng IP, nút Kiểm tra IP tất cả, cảnh báo khi tạo nhiều proxy cùng quốc gia", "file": "ChromeManager.exe"}

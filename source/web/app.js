@@ -616,10 +616,18 @@ function renderVpn() {
   if (!sel.options.length && v.countries) sel.innerHTML = v.countries.map((c) => `<option value="${esc(c)}">${countryFlag(c)} ${esc(cname(c))}</option>`).join("");
   const list = v.proxies || [];
   $("#vpEmpty").hidden = list.length > 0;
+  // proxies that came out with the same IP (same ExpressVPN server)
+  const byIP = {};
+  list.forEach((p) => { if (p.ip) (byIP[p.ip] = byIP[p.ip] || []).push(p); });
+  const dupOf = (p) => (p.ip && byIP[p.ip].length > 1 ? byIP[p.ip].filter((x) => x.id !== p.id) : []);
+  const nDup = list.filter((p) => dupOf(p).length).length;
+  $("#vpDup").hidden = !nDup;
+  $("#vpDup").innerHTML = nDup ? `⚠ <b>${nDup} proxy đang trùng IP</b> (cùng một máy chủ ExpressVPN). Các hồ sơ dùng chúng sẽ có chung IP. Bấm <b>Đổi IP</b> trên proxy bị trùng (đợi ~30 giây rồi Kiểm tra IP), hoặc xóa và tạo ở <b>quốc gia khác</b>.` : "";
   $("#vpRows").innerHTML = list.map((p) => {
     const [cls, label] = vstate(p.status);
     const users = vpnUsers(p);
-    const ipinfo = p.ip ? `${flagHTML(p.ipCountry)}${esc(p.ip)}<div class="muted small">${esc([p.city, p.ipCountry].filter(Boolean).join(", "))}</div>` : '<span class="muted">—</span>';
+    const dups = dupOf(p);
+    const ipinfo = p.ip ? `${flagHTML(p.ipCountry)}${esc(p.ip)}<div class="muted small">${esc([p.city, p.ipCountry].filter(Boolean).join(", "))}</div>${dups.length ? `<div class="vdup" title="${esc(dups.map((x) => x.name + " :" + x.port).join(", "))}">Trùng IP với ${dups.map((x) => ":" + x.port).join(", ")}</div>` : ""}` : '<span class="muted">chưa kiểm tra</span>';
     return `<tr data-vid="${esc(p.id)}">
       <td>${flagHTML(COUNTRY_ISO[p.country])}<b>${esc(p.name)}</b><div class="muted small">${esc(cname(p.country))}</div></td>
       <td class="proxy">${esc(vpnHost())}:${p.port}</td>
@@ -653,10 +661,25 @@ $("#vpSaveCreds").addEventListener("click", (e) => busyBtn(e.target, async () =>
   await loadVpn(); renderVpn();
 }));
 $("#vpAdd").addEventListener("click", (e) => busyBtn(e.target, async () => {
-  const p = await api("POST", "/api/vpn/proxies", { country: $("#vpCountry").value, name: $("#vpName").value });
+  const country = $("#vpCountry").value;
+  const same = ((vpn && vpn.proxies) || []).filter((x) => x.country === country);
+  if (same.length && !(await confirmBox(`Đã có ${same.length} proxy ${cname(country)}`,
+    `Mỗi quốc gia của ExpressVPN chỉ có vài máy chủ, nên proxy mới rất dễ ra TRÙNG IP với proxy cũ (các hồ sơ sẽ chung IP).` +
+    (country === "Vietnam" ? `\n\n"Việt Nam" của ExpressVPN là địa điểm ảo: máy chủ thật đặt ở Singapore, ít máy chủ nên hay trùng nhất.` : "") +
+    `\n\nNên chọn quốc gia khác (Singapore, Nhật, Hồng Kông, Thái Lan, Hàn Quốc, Đài Loan, Malaysia…). Vẫn tạo?`, "Vẫn tạo"))) return;
+  const p = await api("POST", "/api/vpn/proxies", { country, name: $("#vpName").value });
   $("#vpName").value = "";
   toast(`Đã tạo proxy ${p.name}. VPN cần 20–60 giây để kết nối, sau đó bấm "Kiểm tra IP".`, "ok");
   await loadVpn(); renderVpn();
+}));
+$("#vpCheckAll").addEventListener("click", (e) => busyBtn(e.target, async () => {
+  const list = (vpn && vpn.proxies) || [];
+  let ok = 0, bad = 0;
+  for (const p of list) {
+    try { await api("POST", `/api/vpn/proxies/${p.id}/check`); ok++; } catch { bad++; }
+  }
+  await loadVpn(); renderVpn();
+  toast(`Đã kiểm tra ${ok} proxy` + (bad ? `, ${bad} proxy chưa kết nối được` : ""), bad ? "err" : "ok");
 }));
 $("#vpRows").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-v]");

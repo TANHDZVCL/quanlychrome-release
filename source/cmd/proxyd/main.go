@@ -388,6 +388,12 @@ func (d *daemon) restart(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "không tìm thấy proxy")
 		return
 	}
+	d.mu.Lock()
+	if p := d.find(id); p != nil { // the IP changes: check again
+		p.IP, p.City, p.IPCountry = "", "", ""
+		_ = d.saveLocked()
+	}
+	d.mu.Unlock()
 	if _, err := docker("restart", prefix+id); err != nil {
 		d.mu.Lock()
 		err = d.start(p)
