@@ -1088,9 +1088,14 @@ $("#bkImport").addEventListener("click", (e) => busyBtn(e.target, async () => {
   $("#bkRes").textContent = `Đã khôi phục ${r.profiles} hồ sơ.`;
 }));
 $("#pwChange").addEventListener("click", (e) => busyBtn(e.target, async () => {
-  await api("POST", "/api/sync/password", { old: $("#pwOld").value, new: $("#pwNew").value });
+  const old = $("#pwOld").value, nw = $("#pwNew").value;
+  if (nw.length < 8) throw new Error("Mật khẩu mới cần ít nhất 8 ký tự");
+  if (!old && !(await confirmBox("Đặt mật khẩu mới khi quên mật khẩu cũ?",
+    "Máy này đang đăng nhập nên đặt được mật khẩu mới mà không cần mật khẩu cũ.\n\nCác máy khác sẽ bị đăng xuất và phải đăng nhập lại bằng mật khẩu mới. Dữ liệu đồng bộ giữ nguyên.\n\nHãy ghi mật khẩu mới ra giấy / lưu vào chỗ an toàn.",
+    "Đặt mật khẩu mới"))) return;
+  await api("POST", "/api/sync/password", { old, new: nw });
   $("#pwOld").value = $("#pwNew").value = "";
-  toast("Đã đổi mật khẩu", "ok");
+  toast(old ? "Đã đổi mật khẩu" : "Đã đặt mật khẩu mới — các máy khác đăng nhập lại bằng mật khẩu này", "ok");
 }));
 $("#syLogout").addEventListener("click", async () => {
   const ok = await confirmBox("Đăng xuất đồng bộ?", "Hồ sơ vẫn giữ trên máy này nhưng sẽ không đồng bộ nữa. Đăng nhập lại bất cứ lúc nào.", "Đăng xuất");

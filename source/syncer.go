@@ -349,19 +349,24 @@ func (s *Syncer) ChangePassword(oldPass, newPass string) error {
 	s.mu.Lock()
 	user, master := s.cfg.Username, append([]byte(nil), s.key...)
 	s.mu.Unlock()
-	oldAuth, _ := deriveKeys(user, oldPass)
 	newAuth, newWrap := deriveKeys(user, newPass)
 	wrapped, err := seal(newWrap, master)
 	if err != nil {
 		return err
 	}
-	body, _ := json.Marshal(map[string]string{
+	req := map[string]string{
 		"username":   user,
-		"authKey":    base64.StdEncoding.EncodeToString(oldAuth),
 		"newAuthKey": base64.StdEncoding.EncodeToString(newAuth),
 		"wrappedKey": base64.StdEncoding.EncodeToString(wrapped),
-	})
-	_, _, err = s.do("POST", "/api/password", body, nil)
+	}
+	path := "/api/password/reset" // forgotten password: this logged-in computer holds the key
+	if oldPass != "" {
+		oldAuth, _ := deriveKeys(user, oldPass)
+		req["authKey"] = base64.StdEncoding.EncodeToString(oldAuth)
+		path = "/api/password"
+	}
+	body, _ := json.Marshal(req)
+	_, _, err = s.do("POST", path, body, nil)
 	return err
 }
 

@@ -1,1 +1,1 @@
-{"version": "4.0", "sha256": "e53d07bedf75a29bb8b9e4464f62995f0a8f230c84cd3ef15ececba8c4bcecdc", "notes": "Proxy VPN: đánh dấu proxy trùng IP, nút Kiểm tra IP tất cả, cảnh báo khi tạo nhiều proxy cùng quốc gia", "file": "ChromeManager.exe"}
+{"version": "4.1", "sha256": "6e58dfdf71ef48ce9aef4fc711b6fb977cebbab69424238684ecfa3feaa7141d", "notes": "Quên mật khẩu đồng bộ: đặt mật khẩu mới ngay trên máy đang đăng nhập (để trống ô mật khẩu hiện tại); gõ sai mật khẩu cũ không còn bị đăng xuất", "file": "ChromeManager.exe"}

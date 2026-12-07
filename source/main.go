@@ -50,7 +50,7 @@ func setupLog(dir string) {
 	log.Printf("===== khởi động %s =====", appVersion)
 }
 
-const appVersion = "4.0"
+const appVersion = "4.1"
 
 func main() {
 	cleanupAfterUpdate()

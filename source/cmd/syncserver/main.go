@@ -267,6 +267,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.auth(s.logout))
 	mux.HandleFunc("POST /api/password", s.auth(s.changePassword))
+	mux.HandleFunc("POST /api/password/reset", s.auth(s.resetPassword))
 	mux.HandleFunc("GET /api/blobs", s.auth(s.listBlobs))
 	mux.HandleFunc("GET /api/blobs/{key}", s.auth(s.getBlob))
 	mux.HandleFunc("PUT /api/blobs/{key}", s.auth(s.putBlob))
@@ -437,7 +438,7 @@ func (s *server) changePassword(w http.ResponseWriter, r *http.Request, u string
 	defer s.mu.Unlock()
 	usr := s.users[u]
 	if subtle.ConstantTimeCompare([]byte(hashHex(ak)), []byte(usr.AuthHash)) != 1 {
-		fail(w, 401, "Mật khẩu hiện tại không đúng")
+		fail(w, 403, "Mật khẩu hiện tại không đúng") // not 401: that would sign this computer out
 		return
 	}
 	usr.AuthHash, usr.WrappedKey = hashHex(nk), in.WrappedKey
@@ -445,6 +446,44 @@ func (s *server) changePassword(w http.ResponseWriter, r *http.Request, u string
 		fail(w, 500, err.Error())
 		return
 	}
+	reply(w, 200, map[string]bool{"ok": true})
+}
+
+// resetPassword: for a forgotten password. Only a computer that is still
+// logged in (valid session) holds the master key, so it can wrap that key with
+// a new password without knowing the old one. Every other session of the user
+// is signed out, so other computers must log in again with the new password.
+func (s *server) resetPassword(w http.ResponseWriter, r *http.Request, u string, _ *session) {
+	var in credIn
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil {
+		fail(w, 400, "dữ liệu không hợp lệ")
+		return
+	}
+	nk, err := base64.StdEncoding.DecodeString(in.NewAuthKey)
+	if err != nil || len(nk) != 32 {
+		fail(w, 400, "dữ liệu không hợp lệ")
+		return
+	}
+	if wk, err := base64.StdEncoding.DecodeString(in.WrappedKey); err != nil || len(wk) < 32 || len(wk) > 256 {
+		fail(w, 400, "dữ liệu không hợp lệ")
+		return
+	}
+	cur := hashHex([]byte(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	usr := s.users[u]
+	usr.AuthHash, usr.WrappedKey = hashHex(nk), in.WrappedKey
+	if err := s.saveUsersLocked(); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	for k, v := range s.sessions {
+		if v.User == u && k != cur {
+			delete(s.sessions, k)
+		}
+	}
+	_ = s.saveSessionsLocked()
+	log.Printf("password reset by logged-in device for %s from %s", u, clientIP(r))
 	reply(w, 200, map[string]bool{"ok": true})
 }
 

@@ -4,7 +4,13 @@
 set -euo pipefail
 VER="$1"; NOTES="$2"
 SRC="$(cd "$(dirname "$0")" && pwd)"
-REPO=/home/user/quanlychrome-release
+# The release repo: the folder above source/ when run from inside it,
+# otherwise $REPO or the usual checkout.
+if [ -d "$SRC/../release" ] && [ "$(basename "$SRC")" = source ]; then
+  REPO="$(cd "$SRC/.." && pwd)"
+else
+  REPO="${REPO:-/home/user/quanlychrome-release}"
+fi
 cd "$SRC"
 sed -i "s/^const appVersion = \".*\"/const appVersion = \"$VER\"/" main.go
 gofmt -l . | (! grep .) || { echo "gofmt needed"; exit 1; }
@@ -40,11 +46,13 @@ else
   printf '{"version": "%s", "syncserver": "%s", "proxyd": "%s"}\n' "$VER" "$S1" "$S2" > "$REPO/release/server.json"
   echo "Máy chủ có thay đổi -> phát hành server $VER"
 fi
-# sync source (without build outputs)
-rm -rf "$REPO/source" && mkdir -p "$REPO/source"
-tar cf - --exclude=./dist --exclude=./build --exclude='*.zip' \
-  --exclude=./deploy/download/ChromeManager.exe --exclude=./deploy/download/QuanLyChrome.zip \
-  --exclude=./deploy/download/version.json . | tar xf - -C "$REPO/source"
+# sync source (without build outputs) — not needed when run from $REPO/source
+if [ "$SRC" != "$REPO/source" ]; then
+  rm -rf "$REPO/source" && mkdir -p "$REPO/source"
+  tar cf - --exclude=./dist --exclude=./build --exclude='*.zip' \
+    --exclude=./deploy/download/ChromeManager.exe --exclude=./deploy/download/QuanLyChrome.zip \
+    --exclude=./deploy/download/version.json . | tar xf - -C "$REPO/source"
+fi
 cd "$REPO"
 git add -A
 git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit -q -m "Phát hành bản $VER: $NOTES
